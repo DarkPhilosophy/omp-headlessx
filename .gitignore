@@ -1,0 +1,28 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependencies
+node_modules/
+
+# Build artifacts
+*.zip
+*.tar.gz
+.eslintcache
+temp/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+*~
+
+# Editors
+.vscode
+.idea
+
+# Backups
+*.backup*
+*.bak
+.backup/
+omp-headlessx-*.tgz
