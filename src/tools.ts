@@ -6,26 +6,13 @@ import { getJson, postJson } from "./api.ts";
 import { ensureApiKey } from "./auth.ts";
 import { CATALOG, type CatalogEntry, type ZodLike } from "./catalog.ts";
 import { INCLUDE_OPTIONAL_AI, INCLUDE_YOUTUBE, TOOL_TIMEOUT_MS } from "./config.ts";
+import { renderResult } from "./format.ts";
 import { armIdleTimer, ensureStack, markUsed } from "./runtime.ts";
 import type { HeadlessxCtx, HeadlessxState, ToolResult } from "./types.ts";
-import { clip, errorMessage, isRecord, stableJson } from "./util.ts";
+import { errorMessage } from "./util.ts";
 
 interface ToolRegistrar {
   registerTool(definition: unknown): void;
-}
-
-function renderResult(entry: CatalogEntry, data: unknown): string {
-  if (isRecord(data)) {
-    if (typeof data.markdown === "string" && data.markdown.trim()) return data.markdown;
-    if (
-      isRecord(data.data) &&
-      typeof data.data.markdown === "string" &&
-      data.data.markdown.trim()
-    ) {
-      return data.data.markdown;
-    }
-  }
-  return `### ${entry.label}\n\n\`\`\`json\n${clip(stableJson(data), 60_000)}\n\`\`\``;
 }
 
 async function executeEntry(
@@ -89,7 +76,7 @@ async function executeEntry(
   }
 
   return {
-    content: [{ type: "text", text: renderResult(entry, response.data) }],
+    content: [{ type: "text", text: renderResult(entry.group, entry.label, response.data) }],
     details: response.data,
   };
 }
