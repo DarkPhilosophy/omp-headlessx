@@ -31,7 +31,9 @@ function fmtDate(value: unknown): string {
 
 function renderYoutube(root: unknown): string {
   const info = isRecord(root) && isRecord(root.info) ? root.info : root;
-  if (!isRecord(info)) return "No video info returned.";
+  if (!isRecord(info) || (!info.title && !info.webpage_url && !info.id)) {
+    return "No video info returned.";
+  }
   const rows = [
     `♪ ${asString(info.title, "(untitled)")}`,
     line("Channel", info.channel ?? info.uploader ?? info.uploader_id),
