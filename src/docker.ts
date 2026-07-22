@@ -7,10 +7,11 @@
 // pins the choice. All lifecycle (clone/prepare/up/down/ps/logs) lives here so
 // the install path can never drift away from the plugin.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import {
   COMPOSE_ENV_FILE,
   COMPOSE_FILE,
+  COMPOSE_OVERRIDE_FILE,
   COMPOSE_PROFILES,
   DOCKER_BIN,
   DOCKER_BIN_EXPLICIT,
@@ -106,13 +107,50 @@ function profileArgs(): string[] {
   return args;
 }
 
+export function writeComposeOverride(): void {
+  const compose = readFileSync(COMPOSE_FILE, "utf8");
+  const services: string[] = [];
+  let currentService: string | undefined;
+  let inServices = false;
+
+  for (const line of compose.split(/\r?\n/)) {
+    if (line === "services:") {
+      inServices = true;
+      continue;
+    }
+    if (inServices && /^\S/.test(line)) break;
+    const service = line.match(/^ {2}([A-Za-z0-9._-]+):\s*(?:#.*)?$/)?.[1];
+    if (service) {
+      currentService = service;
+      continue;
+    }
+    if (currentService && /^ {4}container_name:\s*\S/.test(line)) {
+      services.push(currentService);
+    }
+  }
+
+  const lines =
+    services.length === 0
+      ? ["services: {}"]
+      : [
+          "services:",
+          ...services.flatMap((service) => [
+            `  ${service}:`,
+            `    container_name: omp-headlessx-${service}`,
+          ]),
+        ];
+  writeFileSync(COMPOSE_OVERRIDE_FILE, `${lines.join("\n")}\n`, { mode: 0o600 });
+}
+
 function composeBaseArgs(): string[] {
   return [
     "compose",
     "--project-name",
-    "headlessx",
+    "omp-headlessx",
     "-f",
     COMPOSE_FILE,
+    "-f",
+    COMPOSE_OVERRIDE_FILE,
     "--env-file",
     COMPOSE_ENV_FILE,
     ...profileArgs(),
@@ -124,7 +162,9 @@ export async function dockerAvailable(timeoutMs = 8_000): Promise<boolean> {
 }
 
 export function composeReady(): boolean {
-  return existsSync(COMPOSE_FILE) && existsSync(COMPOSE_ENV_FILE);
+  return (
+    existsSync(COMPOSE_FILE) && existsSync(COMPOSE_ENV_FILE) && existsSync(COMPOSE_OVERRIDE_FILE)
+  );
 }
 
 export async function composeUp(timeoutMs: number): Promise<DockerRunResult> {

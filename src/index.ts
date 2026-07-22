@@ -13,7 +13,13 @@ import {
   REPO_DIR,
 } from "./config.ts";
 import { composeLogs } from "./docker.ts";
-import { clearIdleTimer, ensureStack, sleepStack, stackStatus } from "./runtime.ts";
+import {
+  clearIdleTimer,
+  ensureStack,
+  sleepStack,
+  stackStatus,
+  updateRepository,
+} from "./runtime.ts";
 import { loadSecrets, maskKey } from "./secrets.ts";
 import { createState } from "./state.ts";
 import { registerTools } from "./tools.ts";
@@ -134,11 +140,16 @@ export default function headlessxExtension(pi: ExtensionAPI): void {
             );
             return;
           }
-          case "update":
+          case "update": {
+            const updated = await updateRepository(state);
             say(
-              "HeadlessX repo pull + env refresh happens on next /headlessx start (or restart to apply now).",
+              updated
+                ? "HeadlessX repository and Compose environment updated. Restart to apply changes."
+                : `HeadlessX update failed: ${state.lastError || "unknown error"}`,
+              updated ? "info" : "error",
             );
             return;
+          }
           case "on":
             state.enabled = true;
             say("HeadlessX enabled for this session.");

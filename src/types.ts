@@ -5,6 +5,7 @@ export interface HeadlessxSecrets {
   apiKeyName?: string;
   dashboardInternalKey?: string;
   postgresPassword?: string;
+  credentialEncryptionKey?: string;
   updatedAt?: string;
 }
 

@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { isHealthy } from "./api.ts";
 import {
   AUTO_SLEEP,
+  AUTO_START,
   BUILD_TIMEOUT_MS,
   IDLE_TTL_MS,
   READY_TIMEOUT_MS,
@@ -22,7 +23,9 @@ import {
   composeUp,
   dockerAvailable,
   gitClone,
+  gitPull,
   runtimeInfo,
+  writeComposeOverride,
 } from "./docker.ts";
 import { ensureBaseSecrets, writeComposeEnv } from "./secrets.ts";
 import { writePersisted } from "./state.ts";
@@ -69,7 +72,7 @@ export function armIdleTimer(state: HeadlessxState, ctx: HeadlessxCtx | undefine
   state.idleTimer.unref?.();
 }
 
-async function provisionRepo(state: HeadlessxState): Promise<boolean> {
+async function provisionRepo(state: HeadlessxState, strictUpdate = false): Promise<boolean> {
   ensureBaseSecrets();
   if (!existsSync(REPO_DIR) || !existsSync(`${REPO_DIR}/infra/docker/docker-compose.yml`)) {
     const clone = await gitClone(REPO_URL, REPO_REF, 300_000);
@@ -77,9 +80,22 @@ async function provisionRepo(state: HeadlessxState): Promise<boolean> {
       state.lastError = `clone failed: ${clone.stderr.trim() || clone.stdout.trim()}`.slice(0, 400);
       return false;
     }
+  } else {
+    const pull = await gitPull(300_000);
+    if (!pull.ok && strictUpdate) {
+      state.lastError = `update failed: ${pull.stderr.trim() || pull.stdout.trim()}`.slice(0, 400);
+      return false;
+    }
   }
   writeComposeEnv(ensureBaseSecrets());
-  return composeReady();
+  writeComposeOverride();
+  if (composeReady()) return true;
+  state.lastError = "compose files are unavailable after repository provisioning";
+  return false;
+}
+
+export function updateRepository(state: HeadlessxState): Promise<boolean> {
+  return provisionRepo(state, true);
 }
 
 async function waitForReady(deadlineMs: number): Promise<boolean> {
@@ -115,6 +131,14 @@ export function ensureStack(
         state.ready = true;
         state.phase = "ready";
         armIdleTimer(state, ctx);
+        return;
+      }
+
+      if (!AUTO_START && reason === "tool") {
+        state.lastError =
+          "automatic startup is disabled; use /headlessx start to launch the stack manually";
+        state.phase = "error";
+        notify(ctx, state.lastError, "error");
         return;
       }
 

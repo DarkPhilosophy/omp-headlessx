@@ -17,6 +17,7 @@ export const SECRETS_PATH = join(DATA_DIR, "secrets.json");
 export const REPO_DIR = process.env.OMP_HEADLESSX_REPO || join(DATA_DIR, "repo");
 export const COMPOSE_FILE = join(REPO_DIR, "infra", "docker", "docker-compose.yml");
 export const COMPOSE_ENV_FILE = join(DATA_DIR, "docker.env");
+export const COMPOSE_OVERRIDE_FILE = join(DATA_DIR, "docker.override.yml");
 
 export const DEFAULT_API_URL = "http://127.0.0.1:38473";
 export const DEFAULT_API_HOST_PORT = 38473;
